@@ -26,7 +26,7 @@ def kunci() -> str:
     return settings.GROQ_API_KEY.strip().strip("\"'").strip()
 
 
-def build_kg_context(pertanyaan: str = "") -> tuple[str, list[str]]:
+def build_kg_context(pertanyaan: str = "", history: list[dict] | None = None) -> tuple[str, list[str]]:
     """
     Menyiapkan konteks fakta Knowledge Graph yang kaya dan relevan langsung untuk LLM.
     Mengembalikan (teks_konteks, daftar_evidence).
@@ -119,22 +119,34 @@ def build_kg_context(pertanyaan: str = "") -> tuple[str, list[str]]:
 
     # Pencocokan daerah fleksibel: mendukung nama lengkap ("Kota Surabaya"), singkat ("Kab. Madiun"),
     # maupun nama inti tanpa awalan ("surabaya", "madiun", "jawa timur").
-    matched_daerah: list[str] = []
-    for nama_asli in daerah_id_map:
-        nl = nama_asli.lower()
-        pendek = ds.daerah_pendek(nama_asli).lower()
-        inti = re.sub(r"^(kabupaten|kota|provinsi)\s+", "", nl).strip()
-        if nl in q_lower or pendek in q_lower:
-            matched_daerah.append(nama_asli)
-        elif inti and re.search(rf"\b{re.escape(inti)}\b", q_lower):
-            # Jika user menyebut "kab/kabupaten" tanpa "kota", utamakan Kabupaten, dst.
-            has_kab = bool(re.search(r"\b(kab|kabupaten)\b", q_lower))
-            has_kota = bool(re.search(r"\bkota\b", q_lower))
-            if has_kab and not has_kota and nl.startswith("kota "):
-                continue
-            if has_kota and not has_kab and nl.startswith("kabupaten "):
-                continue
-            matched_daerah.append(nama_asli)
+    def _match_daerah_text(teks_low: str) -> list[str]:
+        found: list[str] = []
+        for nama_asli in daerah_id_map:
+            nl = nama_asli.lower()
+            pendek = ds.daerah_pendek(nama_asli).lower()
+            inti = re.sub(r"^(kabupaten|kota|provinsi)\s+", "", nl).strip()
+            if nl in teks_low or pendek in teks_low:
+                found.append(nama_asli)
+            elif inti and re.search(rf"\b{re.escape(inti)}\b", teks_low):
+                has_kab = bool(re.search(r"\b(kab|kabupaten)\b", teks_low))
+                has_kota = bool(re.search(r"\bkota\b", teks_low))
+                if has_kab and not has_kota and nl.startswith("kota "):
+                    continue
+                if has_kota and not has_kab and nl.startswith("kabupaten "):
+                    continue
+                found.append(nama_asli)
+        return found
+
+    matched_daerah = _match_daerah_text(q_lower)
+    # Jika pertanyaan lanjutan ("apa saja 20 inovasi tersebut") tidak menyebut nama daerah,
+    # warisi daerah terbaru dari riwayat percakapan.
+    if not matched_daerah and history:
+        for h in reversed(history[-6:]):
+            c = str(h.get("content", "")).lower()
+            if c:
+                matched_daerah = _match_daerah_text(c)
+                if matched_daerah:
+                    break
 
     for nama_asli in matched_daerah:
         d_inv = inv_df[inv_df.daerah == nama_asli]
@@ -349,7 +361,7 @@ def chat(pertanyaan: str, history: list[dict] = None) -> dict:
             "catatan": None,
         }
 
-    kg_context, evidence = build_kg_context(q)
+    kg_context, evidence = build_kg_context(q, history)
     api_key = kunci()
 
     if not api_key:
