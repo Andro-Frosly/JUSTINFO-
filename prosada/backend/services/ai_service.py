@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 import httpx
+import pandas as pd
 
 from core.config import settings
 from services import data_service as ds
@@ -84,28 +85,106 @@ def build_kg_context(pertanyaan: str = "") -> tuple[str, list[str]]:
         for w in wilayah
     ]
 
-    # Penelusuran entitas spesifik jika ada pertanyaan spesifik tentang daerah tertentu
+    # Penelusuran entitas spesifik & ringkasan seluruh dimensi Knowledge Graph
     q_lower = pertanyaan.lower()
     specific_context_lines = []
     inv_df = ds.load_inovasi()
     daerah_id_map = ds.daerah_id_map()
+    nmap = ds.name_map()
 
-    for nama_asli, did in daerah_id_map.items():
+    # Peta relasi per inovasi dari edges KG (Urusan Utama, Urusan Irisan, Asta Cipta)
+    urusan_utama_map: dict[str, list[str]] = {}
+    for _, er in edges[edges.relation == "MENANGANI_URUSAN"].iterrows():
+        urusan_utama_map.setdefault(er.source_id, []).append(nmap.get(er.target_id, er.target_id))
+
+    urusan_irisan_map: dict[str, list[str]] = {}
+    for _, er in edges[edges.relation == "BERSINGGUNGAN_DENGAN"].iterrows():
+        urusan_irisan_map.setdefault(er.source_id, []).append(nmap.get(er.target_id, er.target_id))
+
+    # Rekap global Tahapan, Urusan, Asta Cipta dari Knowledge Graph
+    tahapan_counts = inv_df["tahapan_inovasi"].fillna("-").value_counts().to_dict()
+    urusan_global = (
+        edges[edges.relation == "MENANGANI_URUSAN"]["target_id"]
+        .map(lambda x: nmap.get(x, x))
+        .value_counts()
+        .head(10)
+        .to_dict()
+    )
+    asta_global = (
+        edges[edges.relation == "BERPILAR"]["target_id"]
+        .map(lambda x: nmap.get(x, x))
+        .value_counts()
+        .to_dict()
+    )
+
+    # Pencocokan daerah fleksibel: mendukung nama lengkap ("Kota Surabaya"), singkat ("Kab. Madiun"),
+    # maupun nama inti tanpa awalan ("surabaya", "madiun", "jawa timur").
+    matched_daerah: list[str] = []
+    for nama_asli in daerah_id_map:
+        nl = nama_asli.lower()
         pendek = ds.daerah_pendek(nama_asli).lower()
-        if pendek in q_lower or nama_asli.lower() in q_lower:
-            # Temukan inovasi di daerah ini
-            d_inv = inv_df[inv_df.daerah == nama_asli]
-            if not d_inv.empty:
-                top_inv = d_inv.sort_values("kematangan", ascending=False).head(4)
-                contoh_inv = [
-                    f"'{r.judul_inovasi}' (Kematangan: {ds.idn(r.kematangan)}, OPD: {r.nama_opd}, Bentuk: {r.bentuk_inovasi}, Jenis: {r.jenis})"
-                    for _, r in top_inv.iterrows()
-                ]
-                specific_context_lines.append(
-                    f"DATA KHUSUS {nama_asli} ({len(d_inv)} inovasi, rerata kematangan {ds.idn(d_inv.kematangan.mean())}):\n"
-                    f"Top Contoh Inovasi: {'; '.join(contoh_inv)}"
-                )
-                evidence.append(f"Daerah {nama_asli} memiliki {len(d_inv)} inovasi di Knowledge Graph.")
+        inti = re.sub(r"^(kabupaten|kota|provinsi)\s+", "", nl).strip()
+        if nl in q_lower or pendek in q_lower:
+            matched_daerah.append(nama_asli)
+        elif inti and re.search(rf"\b{re.escape(inti)}\b", q_lower):
+            # Jika user menyebut "kab/kabupaten" tanpa "kota", utamakan Kabupaten, dst.
+            has_kab = bool(re.search(r"\b(kab|kabupaten)\b", q_lower))
+            has_kota = bool(re.search(r"\bkota\b", q_lower))
+            if has_kab and not has_kota and nl.startswith("kota "):
+                continue
+            if has_kota and not has_kab and nl.startswith("kabupaten "):
+                continue
+            matched_daerah.append(nama_asli)
+
+    for nama_asli in matched_daerah:
+        d_inv = inv_df[inv_df.daerah == nama_asli]
+        if d_inv.empty:
+            continue
+        did = daerah_id_map[nama_asli]
+        eko_target = eko_edges[eko_edges.source_id == did]["target_id"].tolist()
+        eko_str = ", ".join(nmap.get(pid, pid) for pid in eko_target) if eko_target else "Level Provinsi"
+
+        jenis_cnt = d_inv["jenis"].fillna("-").value_counts().to_dict()
+        bentuk_cnt = d_inv["bentuk_inovasi"].fillna("-").value_counts().to_dict()
+        tahap_cnt = d_inv["tahapan_inovasi"].fillna("-").value_counts().to_dict()
+        opd_cnt = d_inv["admin_opd"].fillna("-").value_counts().head(8).to_dict()
+
+        d_ids = set(d_inv["node_id"])
+        u_utama_list = [u for nid in d_ids for u in urusan_utama_map.get(nid, [])]
+        u_utama_cnt = pd.Series(u_utama_list).value_counts().to_dict() if u_utama_list else {}
+        u_irisan_list = [u for nid in d_ids for u in urusan_irisan_map.get(nid, [])]
+        u_irisan_cnt = pd.Series(u_irisan_list).value_counts().head(8).to_dict() if u_irisan_list else {}
+        asta_list = d_inv["asta_cipta"].dropna().tolist()
+        asta_cnt = pd.Series(asta_list).value_counts().to_dict() if asta_list else {}
+
+        sorted_inv = d_inv.sort_values("kematangan", ascending=False)
+        max_items = 30
+        daftar_inv = []
+        for _, r in sorted_inv.head(max_items).iterrows():
+            u_ut = ", ".join(urusan_utama_map.get(r.node_id, ["-"]))
+            u_ir = ", ".join(urusan_irisan_map.get(r.node_id, []))
+            opd_name = str(r.admin_opd).split(" (")[0] if pd.notna(r.admin_opd) else "-"
+            ac = str(r.asta_cipta)[:60] + "..." if pd.notna(r.asta_cipta) and len(str(r.asta_cipta)) > 60 else (r.asta_cipta if pd.notna(r.asta_cipta) else "-")
+            irisan_str = f", Irisan: {u_ir}" if u_ir else ""
+            daftar_inv.append(
+                f"  * [{r.node_id}] {r.judul_inovasi} | Jenis: {r.jenis} | Bentuk: {r.bentuk_inovasi} | "
+                f"Tahapan: {r.tahapan_inovasi} | Urusan: {u_ut}{irisan_str} | OPD: {opd_name} | "
+                f"Inisiator: {r.inisiator} | Kematangan: {ds.idn(r.kematangan)} | AstaCipta: {ac}"
+            )
+        catatan_len = f" (menampilkan {max_items} dari {len(sorted_inv)} inovasi berdasarkan skor kematangan tertinggi)" if len(sorted_inv) > max_items else f" (seluruh {len(sorted_inv)} inovasi)"
+
+        specific_context_lines.append(
+            f"DATA LENGKAP KNOWLEDGE GRAPH - {nama_asli} ({len(d_inv)} inovasi, rerata kematangan {ds.idn(d_inv.kematangan.mean())}, Profil: {eko_str}):\n"
+            f"- Distribusi Jenis: {json.dumps(jenis_cnt, ensure_ascii=False)}\n"
+            f"- Distribusi Bentuk: {json.dumps(bentuk_cnt, ensure_ascii=False)}\n"
+            f"- Distribusi Tahapan: {json.dumps(tahap_cnt, ensure_ascii=False)}\n"
+            f"- Urusan Utama: {json.dumps(u_utama_cnt, ensure_ascii=False)}\n"
+            f"- Urusan Irisan (Top): {json.dumps(u_irisan_cnt, ensure_ascii=False)}\n"
+            f"- Pilar Asta Cipta: {json.dumps(asta_cnt, ensure_ascii=False)}\n"
+            f"- Admin OPD Pengelola (Top): {json.dumps(opd_cnt, ensure_ascii=False)}\n"
+            f"- Daftar Inovasi{catatan_len}:\n" + "\n".join(daftar_inv)
+        )
+        evidence.append(f"Daerah {nama_asli} memiliki {len(d_inv)} inovasi di Knowledge Graph ({json.dumps(jenis_cnt, ensure_ascii=False)}).")
 
     context_str = f"""
 === DATASET KNOWLEDGE GRAPH PROSADA JAWA TIMUR ===
@@ -113,17 +192,19 @@ def build_kg_context(pertanyaan: str = "") -> tuple[str, list[str]]:
 - Total Node: {kg_meta['total_node']}
 - Total Edge / Relasi: {kg_meta['total_relasi']}
 - Distribusi Tipe Node: {json.dumps({n['nama']: n['n'] for n in kg_meta['node']}, ensure_ascii=False)}
+- Distribusi Tipe Relasi: {json.dumps({r['nama']: r['n'] for r in kg_meta['relasi']}, ensure_ascii=False)}
 - Total Inovasi: {ringkasan['inovasi']}
 - Total Pemda: {ringkasan['pemda']} (35 Kabupaten/Kota aktif berinovasi + 1 Pemerintah Provinsi)
 - Total Admin OPD: {ringkasan['opd']}
 - Rata-rata Skor Kematangan Jatim: {ds.idn(ringkasan['avg_kematangan'])}
 - Persentase Inovasi Tahap Penerapan: {ds.idn(ringkasan['penerapan_pct'])}%
 
-[DISTRIBUSI JENIS INOVASI]
-{json.dumps(ringkasan['jenis'], ensure_ascii=False)}
-
-[DISTRIBUSI BENTUK INOVASI]
-{json.dumps(ringkasan['bentuk'], ensure_ascii=False)}
+[DISTRIBUSI GLOBAL JENIS, BENTUK, TAHAPAN, URUSAN, & ASTA CIPTA]
+- Jenis Inovasi: {json.dumps(ringkasan['jenis'], ensure_ascii=False)}
+- Bentuk Inovasi: {json.dumps(ringkasan['bentuk'], ensure_ascii=False)}
+- Tahapan Inovasi: {json.dumps(tahapan_counts, ensure_ascii=False)}
+- Top 10 Urusan Utama: {json.dumps(urusan_global, ensure_ascii=False)}
+- Pilar Asta Cipta: {json.dumps(asta_global, ensure_ascii=False)}
 
 [KLASTER DAN PROFIL KNOWLEDGE GRAPH]
 {chr(10).join(profil_text_lines)}
