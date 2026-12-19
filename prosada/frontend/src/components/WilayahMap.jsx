@@ -53,14 +53,14 @@ export const CLUSTERING_MODELS = {
     isBest: false,
     metrics: {
       k: 3,
-      silhouette: 0.5623,
-      dbi: 0.5940,
-      ch: 22.4738,
-      fpc: 0.6933,
-      ari: 0.9035,
+      silhouette: 0.5747,
+      dbi: 0.5421,
+      ch: 37.3688,
+      fpc: 0.7900,
+      ari: 1.0,
     },
-    deskripsi: "Soft clustering. Kota Batu masuk ke Klaster Rendah (FPC 0.6933).",
-    ringkasan: "5 Klaster 1, 26 Klaster 2, 4 Klaster 3 (termasuk Kota Batu).",
+    deskripsi: "Soft clustering (FPC 0.7900). Partisi identik dengan K-Means & K-Medoids.",
+    ringkasan: "5 Klaster 1, 27 Klaster 2, 3 Klaster 3 (identik antar 3 model).",
   },
 };
 
@@ -126,19 +126,13 @@ export function getModelCluster(namaWilayah, modelId = "kmeans") {
 
   if (isRendahBase) return 3;
 
-  // Pada Fuzzy C-Means, Kota Batu (kematangan 15.0) masuk Klaster 3 Rendah
-  if (modelId === "fcm" && norm.includes("batu")) {
-    return 3;
-  }
-
-  // Sisanya masuk ke Klaster 2 Sedang
+  // Sisanya masuk ke Klaster 2 Sedang (ketiga model konvergen pada partisi 5, 27, 3)
   return 2;
 }
 
 /** Cek apakah wilayah ini memiliki pergeseran klaster antar model */
-export function isShiftedRegion(namaWilayah) {
-  const norm = String(namaWilayah ?? "").trim().toLowerCase();
-  return norm.includes("batu");
+export function isShiftedRegion() {
+  return false;
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -372,7 +366,7 @@ export default function WilayahMap({
                       ? "border-[#f59e0b] bg-[#fffbeb] text-[#b45309]"
                       : "border-[#e2e8f0] bg-white text-[#64748b] hover:text-[#113d64]"
                   }`}
-                  title="Sorot Kota Batu (bergeser di Fuzzy C-Means)"
+                  title="Sorot wilayah yang berbeda klaster antar model"
                 >
                   <AlertCircle size={10} className={highlightDiff ? "text-[#f59e0b]" : "text-[#94a3b8]"} />
                   <span>{highlightDiff ? "Sorot On" : "Sorot Beda"}</span>

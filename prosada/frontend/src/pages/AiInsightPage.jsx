@@ -350,16 +350,16 @@ export default function AiInsightPage() {
       id: "welcome",
       role: "assistant",
       content:
-        "Halo! Saya **JUSTINFO AI Assistant**, asisten cerdas yang terhubung **langsung ke Knowledge Graph Inovasi Daerah Jawa Timur** (1.073 node & 5.817 relasi).\n\n" +
+        "Halo! Saya **JUSTINFO AI Assistant**, asisten cerdas yang terhubung **langsung ke Knowledge Graph Inovasi Daerah Jawa Timur** (1.021 node & 5.530 relasi).\n\n" +
         "Sistem ini mengakses data Knowledge Graph secara langsung melalui API cerdas dan menyajikan penalaran transparan melalui **Explainable AI (XAI)**.\n\n" +
         "Silakan ajukan pertanyaan bebas seputar statistik inovasi Jawa Timur, klaster profil ekosistem, perbandingan daerah, maupun keunggulan inovasi tertentu!",
       xai: {
         alur_penalaran: [
-          "Sistem inisialisasi: Menghubungkan engine LLM langsung ke database Knowledge Graph Jawa Timur (1.073 node, 5.817 relasi).",
+          "Sistem inisialisasi: Menghubungkan engine LLM langsung ke database Knowledge Graph Jawa Timur (1.021 node, 5.530 relasi).",
           "Transparansi XAI: Setiap output dilengkapi rincian alur penalaran, entitas graph, relasi kunci, dan faktor penentu.",
         ],
         entitas_graph: [
-          { tipe: "KnowledgeGraph", nama: "JUSTINFO Jatim", keterangan: "679 inovasi, 36 pemda, 292 OPD" },
+          { tipe: "KnowledgeGraph", nama: "JUSTINFO Jatim", keterangan: "643 inovasi, 36 pemda, 276 OPD" },
           { tipe: "Klaster", nama: "Profil Ekosistem & Karakteristik", keterangan: "6 Profil Inovasi (Wilayah & Provinsi)" },
         ],
         relasi_kunci: [
@@ -471,7 +471,7 @@ export default function AiInsightPage() {
               </span>
               <span className="text-[#879cb0]">|</span>
               <span className="text-[11px] text-[#557088]">
-                {status.knowledge_graph?.total_node || "1.073"} Node KG
+                {status.knowledge_graph?.total_node || "1.021"} Node KG
               </span>
             </div>
           )}
