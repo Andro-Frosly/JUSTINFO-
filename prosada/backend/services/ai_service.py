@@ -128,6 +128,10 @@ def build_kg_context(pertanyaan: str = "", history: list[dict] | None = None) ->
             if nl in teks_low or pendek in teks_low:
                 found.append(nama_asli)
             elif inti and re.search(rf"\b{re.escape(inti)}\b", teks_low):
+                # Hindari menyamakan "jawa timur" umum dengan entitas "Provinsi Jawa Timur"
+                # kecuali pengguna memang menyebut "provinsi" atau "pemprov".
+                if nl.startswith("provinsi ") and not re.search(r"\b(provinsi|pemprov)\b", teks_low):
+                    continue
                 has_kab = bool(re.search(r"\b(kab|kabupaten)\b", teks_low))
                 has_kota = bool(re.search(r"\bkota\b", teks_low))
                 if has_kab and not has_kota and nl.startswith("kota "):
@@ -170,7 +174,7 @@ def build_kg_context(pertanyaan: str = "", history: list[dict] | None = None) ->
         asta_cnt = pd.Series(asta_list).value_counts().to_dict() if asta_list else {}
 
         sorted_inv = d_inv.sort_values("kematangan", ascending=False)
-        max_items = 30
+        max_items = 20
         daftar_inv = []
         for _, r in sorted_inv.head(max_items).iterrows():
             u_ut = ", ".join(urusan_utama_map.get(r.node_id, ["-"]))
@@ -295,6 +299,15 @@ def _chat_fallback(pertanyaan: str, kg_context: str, evidence: list[str]) -> dic
             {"tipe": "Profil", "nama": target["nama"], "keterangan": f"Tingkat {target['tingkat']}, {target['n_inovasi']} inovasi"},
         ]
         relasi = [f"({target['id']}) -[DOMINAN_URUSAN]-> ({target.get('urusan', [{'nama': 'Utama'}])[0]['nama']})"]
+    elif any(k in q_low for k in ("setiap daerah", "per daerah", "semua daerah", "masing-masing daerah", "kota/kab", "kab/kota", "daftar daerah")):
+        wil = ds.get_wilayah()
+        daftar_str = "\n".join(
+            f"- **{w['nama']}**: {w['n']} inovasi (Kematangan: {ds.idn(w['m'])}, Klaster: {w['tk']})"
+            for w in wil
+        )
+        jawaban = f"Berikut jumlah inovasi pada seluruh **{len(wil)} kabupaten/kota** di Jawa Timur:\n\n{daftar_str}"
+        entitas = [{"tipe": "Daerah", "nama": w["nama"], "keterangan": f"{w['n']} inovasi"} for w in wil[:10]]
+        relasi = ["(Inovasi) -[BERADA_DI]-> (Daerah)", "(Daerah) -[TERMASUK_PROFIL_EKOSISTEM]-> (ProfilEkosistem)"]
     elif "terbanyak" in q_low or "ranking" in q_low or "peringkat" in q_low:
         wil = ds.get_wilayah()[:5]
         daftar_str = "\n".join(f"- **{w['nama']}**: {w['n']} inovasi (Skor Kematangan: {ds.idn(w['m'])}, Tingkat: {w['tk']})" for w in wil)
@@ -374,12 +387,12 @@ def chat(pertanyaan: str, history: list[dict] = None) -> dict:
     system_msg = {"role": "system", "content": _system_prompt(kg_context)}
     messages = [system_msg]
 
-    # Sertakan hingga 6 percakapan terakhir untuk multi-turn chat memory
-    for h in history[-6:]:
+    # Sertakan hingga 4 percakapan terakhir (dipangkas agar hemat token Groq TPM)
+    for h in history[-4:]:
         role = h.get("role", "user")
         content = h.get("content", "")
         if role in ("user", "assistant") and content:
-            messages.append({"role": role, "content": content})
+            messages.append({"role": role, "content": content[:500]})
 
     messages.append({"role": "user", "content": q})
 
