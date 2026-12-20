@@ -2,13 +2,14 @@
 
 ### Platform Analitik Inovasi Daerah Jawa Timur Berbasis Clustering dan Knowledge Graph
 
-PROSADA (dalam inisiatif JUSTINFO) merupakan platform analitik untuk mengolah, mengelompokkan, menghubungkan, dan menyajikan data inovasi daerah di Jawa Timur. Proyek ini mengintegrasikan pipeline Data Science berbasis Python dan Jupyter Notebook dengan aplikasi web berbasis FastAPI dan React.
+PROSADA (dalam inisiatif JUSTINFO) merupakan platform analitik untuk mengolah, mengelompokkan, menghubungkan, dan menyajikan data inovasi daerah dari BRIDA Provinsi Jawa Timur. Proyek ini mengintegrasikan pipeline Data Science berbasis Python dan Jupyter Notebook dengan aplikasi web berbasis FastAPI dan React.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/Frontend-React%2019-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Build-Vite-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Groq](https://img.shields.io/badge/AI-Groq%20Cloud-F55036?logo=groq&logoColor=white)](https://groq.com/)
 
 ---
 
@@ -25,13 +26,14 @@ PROSADA (dalam inisiatif JUSTINFO) merupakan platform analitik untuk mengolah, m
 - [Endpoint API](#endpoint-api)
 - [Pembaruan Data](#pembaruan-data)
 - [Deployment](#deployment)
+- [Kredit](#kredit)
 
 ## Gambaran Proyek
 
 Repository ini terdiri atas dua bagian utama:
 
-1. **`Prosada-Final/`** berisi dataset, notebook preprocessing, feature engineering, clustering, konstruksi Knowledge Graph, dan artefak hasil pemrosesan.
-2. **`prosada/`** berisi aplikasi web yang menyajikan hasil analisis melalui REST API FastAPI dan antarmuka React.
+1. **`Prosada-Final/`** berisi dataset, notebook preprocessing, feature engineering, clustering, konstruksi Knowledge Graph, dan artefak hasil pemrosesan. Panduan teknis riset tersedia di [`Prosada-Final/README.md`](Prosada-Final/README.md).
+2. **`prosada/`** berisi aplikasi web yang menyajikan hasil analisis melalui REST API FastAPI dan antarmuka React. Panduan instalasi dan deployment web tersedia di [`prosada/README.md`](prosada/README.md).
 
 ## Ringkasan Data
 
@@ -152,7 +154,7 @@ Aplikasi web menggunakan `knowledge_graph_nodes.csv`, `knowledge_graph_edges.csv
 
 ### Backend
 
-Backend dibangun menggunakan **FastAPI**, **Pandas**, **Pydantic Settings**, dan **HTTPX**. Backend memuat data node, edge, dan koordinat wilayah, kemudian menyediakan REST API untuk dashboard, visualisasi Knowledge Graph, dan chatbot.
+Backend dibangun menggunakan **FastAPI**, **Pandas**, **Pydantic Settings**, dan **HTTPX**. Backend memuat berkas CSV node, edge, dan koordinat wilayah ke memori menggunakan `@lru_cache` (tanpa server database Neo4j eksternal), kemudian menyediakan REST API untuk dashboard, visualisasi Knowledge Graph, dan chatbot.
 
 ### Frontend
 
@@ -160,7 +162,7 @@ Frontend dibangun menggunakan **React 19**, **Vite**, **Tailwind CSS**, **React 
 
 ### AI Chatbot dan Explainable AI
 
-Chatbot menyusun konteks dari ringkasan dan fakta Knowledge Graph. Jika `GROQ_API_KEY` tersedia, konteks dikirimkan ke Groq API. Jika tidak tersedia atau layanan gagal dipanggil, backend menggunakan mekanisme fallback lokal berbasis Knowledge Graph. Respons chatbot menyertakan jawaban dan informasi pendukung seperti entitas, relasi, serta evidence.
+Chatbot pada aplikasi produksi menggunakan pendekatan **Direct Knowledge Graph Context Injection** (tanpa Vector Database maupun embedding RAG konvensional). Backend menyusun konteks faktual dari Knowledge Graph (termasuk entitas daerah terdeteksi, hingga 20 inovasi teratas, dan konteks riwayat percakapan `history[-4:]`) lalu mengirimkannya ke Groq API jika `GROQ_API_KEY` tersedia, lengkap dengan aturan penolakan pertanyaan di luar cakupan (*abstention*). Jika API key tidak tersedia atau layanan gagal dipanggil, backend beralih ke fallback lokal deterministik berbasis Knowledge Graph. Respons chatbot menyertakan jawaban beserta komponen XAI (alur penalaran, entitas, relasi, dan evidence).
 
 ## Menjalankan Aplikasi
 
@@ -294,3 +296,7 @@ Backend dan frontend dapat dideploy sebagai dua aplikasi terpisah.
 - Environment variable: `VITE_API_URL` berisi URL backend.
 
 Tambahkan URL frontend production pada `FRONTEND_URL` backend agar komunikasi frontend dan backend diizinkan oleh konfigurasi CORS.
+
+## Kredit
+
+Dikembangkan oleh Tim **JUSTINFO** bekerja sama dengan **BRIDA Provinsi Jawa Timur**.
