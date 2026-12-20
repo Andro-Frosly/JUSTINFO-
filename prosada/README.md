@@ -96,11 +96,12 @@ npm run dev
 |---|---|---|
 | `GET` | `/health` | Healthcheck status server (`{"status": "ok"}`) |
 | `GET` | `/data/ringkasan` | Statistik agregat inovasi Jatim, jenis, bentuk, tingkat wilayah, dan peringkat wilayah |
-| `GET` | `/data/wilayah` | Sebaran 38 kab/kota, rata-rata skor kematangan, dan titik koordinat geografis |
+| `GET` | `/data/wilayah` | Sebaran 35 kab/kota terpetakan, rata-rata skor kematangan, dan titik koordinat geografis |
 | `GET` | `/data/profil` | Profil ekosistem wilayah (3) dan karakteristik provinsi (3) beserta bobot dominan |
-| `GET` | `/data/kg` | Metadata ukuran Knowledge Graph (1.073 node & 5.817 relasi) |
+| `GET` | `/data/kg` | Metadata ukuran Knowledge Graph (1.021 node & 5.530 relasi) |
 | `GET` | `/ai/status` | Status ketersediaan integrasi Groq AI dan ringkasan metrik graf |
-| `POST` | `/ai/chat` | Chatbot multi-turn dengan Explainable AI (XAI): `{"pertanyaan": "...", "history": [...]}` |
+| `POST` | `/ai/chat` | Chatbot multi-turn (hingga 4 riwayat pesan terakhir) dengan Explainable AI (XAI) & guardrail out-of-scope: `{"pertanyaan": "...", "history": [...]}` |
+| `POST` | `/ai/rag` | Endpoint kompatibilitas yang turut diarahkan ke `ai_service` |
 
 ---
 
