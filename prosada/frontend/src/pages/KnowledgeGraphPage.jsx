@@ -4,6 +4,7 @@ import Card from "../components/Card";
 import PageHeader from "../components/PageHeader";
 import BarList from "../components/BarList";
 import GraphView from "../components/GraphView";
+import KgSchemaGuide from "../components/KgSchemaGuide";
 import { Async } from "../components/State";
 import useFetch from "../hooks/useFetch";
 import { getKg, getProfil } from "../services/data";
@@ -38,6 +39,7 @@ export default function KnowledgeGraphPage() {
             <p className="mb-3 text-sm font-semibold text-[#17324d]">
               {d.total_node.toLocaleString("id-ID")} node · {d.total_relasi.toLocaleString("id-ID")} relasi terdaftar
             </p>
+            <KgSchemaGuide kg={d} />
             <div className="mb-4 grid gap-3 md:grid-cols-2">
               <Card>
                 <h2 className="mb-2 text-[17px] font-extrabold text-[#113d64]">Node per Tipe</h2>
