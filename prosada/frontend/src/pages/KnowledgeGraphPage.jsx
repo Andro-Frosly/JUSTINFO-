@@ -58,6 +58,7 @@ export default function KnowledgeGraphPage() {
         {(list) => {
           const selected = list[i] || list[0];
           const ekosistemList = list.filter((p) => p.id.startsWith("PROFILE_EKO"));
+          const provinsiList = list.filter((p) => p.id.startsWith("PROFILE_PROV"));
 
           return (
             <div className="space-y-4">
@@ -110,7 +111,7 @@ export default function KnowledgeGraphPage() {
                         </span>
                       </div>
                       <span className="text-xs font-semibold text-[#6b7c8d]">
-                        Total: {selected.wilayah.length} wilayah
+                        {selected.ringkas} · Total: {selected.wilayah.length} wilayah
                       </span>
                     </div>
 
@@ -203,6 +204,82 @@ export default function KnowledgeGraphPage() {
                     );
                   })}
                 </div>
+
+                {/* Klaster Inovasi Pemerintah Provinsi Jawa Timur */}
+                {provinsiList.length > 0 && (
+                  <div className="mt-6 border-t border-[#e3ebf3] pt-5">
+                    <div className="mb-3">
+                      <h3 className="text-[15px] font-extrabold text-[#113d64]">
+                        Distribusi Inovasi Pemerintah Provinsi Jawa Timur dalam Knowledge Graph
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#6b7c8d]">
+                        Pengelompokan {provinsiList.reduce((acc, p) => acc + (p.n_inovasi || 0), 0)} inovasi tingkat provinsi ke dalam 3 profil karakteristik melalui relasi{" "}
+                        <code className="rounded bg-[#edf4f8] px-1.5 py-0.5 font-mono text-[11px] text-[#0e8fa8]">
+                          DICIRIKAN_PROFIL
+                        </code>
+                        .
+                      </p>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-3">
+                      {provinsiList.map((prov) => {
+                        const warnaTingkat = TK_COLOR[prov.tingkat] || "#113d64";
+                        const isSelected = selected && selected.id === prov.id;
+                        const topJenis = prov.jenis?.[0];
+                        const topTahapan = prov.tahapan?.[0];
+                        const topUrusan = prov.urusan?.[0];
+
+                        return (
+                          <div
+                            key={prov.id}
+                            className={`flex flex-col rounded-2xl border p-4 transition ${
+                              isSelected
+                                ? "border-[#0e8fa8] bg-white shadow-md ring-2 ring-[#0e8fa8]/20"
+                                : "border-[#e3ebf3] bg-[#fdfefe] hover:border-[#c5d8e6] hover:shadow-sm"
+                            }`}
+                            style={{ borderTop: `4px solid ${warnaTingkat}` }}
+                          >
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                              <h4 className="font-extrabold text-[#113d64]">{formatNamaProfil(prov.nama)}</h4>
+                              <span
+                                className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
+                                style={{ background: warnaTingkat }}
+                              >
+                                {prov.tingkat}
+                              </span>
+                            </div>
+
+                            <p className="mb-3 text-xs text-[#6b7c8d]">
+                              <strong className="text-[#17324d]">{prov.n_inovasi} inovasi</strong> ·{" "}
+                              <span className="font-mono text-[11px]">{prov.id}</span>
+                            </p>
+
+                            <div className="flex flex-col gap-1.5 text-xs text-[#1e3a5f]">
+                              {topJenis && (
+                                <div className="flex items-center justify-between rounded-lg bg-[#f4f8fb] px-2.5 py-1.5">
+                                  <span className="text-[#6b7c8d]">Jenis dominan</span>
+                                  <span className="font-semibold">{topJenis.nama} ({Math.round(topJenis.pct)}%)</span>
+                                </div>
+                              )}
+                              {topTahapan && (
+                                <div className="flex items-center justify-between rounded-lg bg-[#f4f8fb] px-2.5 py-1.5">
+                                  <span className="text-[#6b7c8d]">Tahapan dominan</span>
+                                  <span className="font-semibold">{topTahapan.nama} ({Math.round(topTahapan.pct)}%)</span>
+                                </div>
+                              )}
+                              {topUrusan && (
+                                <div className="flex items-center justify-between gap-2 rounded-lg bg-[#f4f8fb] px-2.5 py-1.5">
+                                  <span className="shrink-0 text-[#6b7c8d]">Urusan teratas</span>
+                                  <span className="truncate font-semibold capitalize">{topUrusan.nama} ({Math.round(topUrusan.pct)}%)</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </Card>
             </div>
           );
